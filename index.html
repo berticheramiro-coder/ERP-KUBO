@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión Impresión 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .ticket {
+            background: white;
+            border: 2px dashed #cbd5e1;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        /* Ocultar elementos al imprimir o capturar si fuera necesario */
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body class="pb-20">
+
+    <nav class="bg-blue-900 text-white p-4 sticky top-0 z-50 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold"><i class="fas fa-cube"></i> Mi Gestión 3D</h1>
+            <div class="text-xs text-gray-300">v2.0</div>
+        </div>
+        <div class="container mx-auto flex justify-around mt-4 text-sm font-semibold">
+            <button onclick="switchTab('cotizador')" class="tab-btn px-3 py-2 border-b-4 border-transparent hover:text-blue-200 focus:outline-none border-blue-400" id="btn-cotizador">COTIZAR</button>
+            <button onclick="switchTab('libro')" class="tab-btn px-3 py-2 border-b-4 border-transparent hover:text-blue-200 focus:outline-none" id="btn-libro">LIBRO</button>
+            <button onclick="switchTab('gastos')" class="tab-btn px-3 py-2 border-b-4 border-transparent hover:text-blue-200 focus:outline-none" id="btn-gastos">GASTOS</button>
+            <button onclick="switchTab('resumen')" class="tab-btn px-3 py-2 border-b-4 border-transparent hover:text-blue-200 focus:outline-none" id="btn-resumen">RESUMEN</button>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-4 max-w-lg">
+
+        <div id="cotizador" class="tab-content active">
+            <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+                <h2 class="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Calculadora de Precios</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Filamento (gramos)</label>
+                        <input type="number" id="filamento" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" placeholder="0" oninput="calcular()">
+                        <p class="text-xs text-gray-400">x $20/gr</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Energía (horas)</label>
+                        <input type="number" id="energia" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" placeholder="0" oninput="calcular()">
+                        <p class="text-xs text-gray-400">x $100/hr</p>
+                    </div>
+
+                    <div class="flex items-center justify-between bg-gray-50 p-2 rounded">
+                        <label class="text-sm font-medium text-gray-700">¿Incluye Llavero?</label>
+                        <input type="checkbox" id="checkLlavero" class="h-5 w-5 text-blue-600" onchange="toggleLlavero()">
+                    </div>
+
+                    <div id="boxLlavero" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700">Cantidad de Llaveros</label>
+                        <input type="number" id="cantLlaveros" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" value="0" oninput="calcular()">
+                        <p class="text-xs text-gray-400">x $200 c/u</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Mano de Obra (horas)</label>
+                        <input type="number" id="manoObra" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" placeholder="0" oninput="calcular()">
+                        <p class="text-xs text-gray-400">x $10.000/hr</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Tipo de Cliente (Descuento)</label>
+                <select id="descuento" class="w-full p-2 border rounded bg-blue-50" onchange="calcular()">
+                    <option value="0">Cliente (0%)</option>
+                    <option value="0.15">Conocido (15%)</option>
+                    <option value="0.30">Amigo (30%)</option>
+                </select>
+            </div>
+
+            <div class="ticket shadow-lg" id="ticketVisual">
+                <h3 class="text-gray-500 text-sm uppercase tracking-wide mb-2">Presupuesto Final</h3>
+                <div class="text-4xl font-bold text-blue-900 mb-1" id="precioFinalDisplay">$0</div>
+                <div class="text-xs text-gray-400 mb-4">Válido por 7 días</div>
+                
+                <div class="text-left text-sm text-gray-600 border-t pt-2 mt-2 space-y-1">
+                    <div class="flex justify-between"><span>Costo Materiales (con ganancia):</span> <span id="detalleMateriales">$0</span></div>
+                    <div class="flex justify-between"><span>Extras (Sin ganancia):</span> <span id="detalleExtras">$0</span></div>
+                    <div class="flex justify-between font-bold text-green-600 hidden" id="filaDescuento"><span>Descuento aplicado:</span> <span id="montoDescuento">-$0</span></div>
+                </div>
+            </div>
+
+            <button onclick="abrirModalGuardar()" class="w-full mt-4 bg-green-600 text-white font-bold py-3 rounded shadow hover:bg-green-700">
+                <i class="fas fa-save"></i> Guardar Venta
+            </button>
+        </div>
+
+        <div id="libro" class="tab-content">
+            <div class="bg-white p-4 rounded-lg shadow mb-4">
+                <h2 class="font-bold text-lg mb-2">Registro de Ventas</h2>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <input type="text" id="ventaCliente" placeholder="Cliente" class="border p-2 rounded">
+                    <input type="date" id="ventaFecha" class="border p-2 rounded">
+                    <select id="ventaCategoria" class="border p-2 rounded col-span-2">
+                        <option value="Lámparas">Lámparas</option>
+                        <option value="Llaveros">Llaveros</option>
+                        <option value="Impresión particular">Impresión particular</option>
+                    </select>
+                    <input type="text" id="ventaComentario" placeholder="Comentario..." class="border p-2 rounded col-span-2">
+                    <input type="number" id="ventaPrecio" placeholder="Precio Final" class="border p-2 rounded">
+                    <input type="number" id="ventaCosto" placeholder="Costo Est." class="border p-2 rounded">
+                </div>
+                <button onclick="agregarVentaManual()" class="w-full mt-2 bg-blue-600 text-white py-2 rounded text-sm">Agregar Manualmente</button>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-100 text-gray-600 uppercase text-xs">
+                        <tr>
+                            <th class="p-3">Fecha/Cliente</th>
+                            <th class="p-3 text-right">Monto</th>
+                            <th class="p-3 text-right">Ganancia</th>
+                            <th class="p-3 text-center">X</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaVentas" class="divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="gastos" class="tab-content">
+            <div class="bg-white p-4 rounded-lg shadow mb-4">
+                <h2 class="font-bold text-lg mb-2">Registrar Gasto</h2>
+                <div class="space-y-2 text-sm">
+                    <input type="text" id="gastoMotivo" placeholder="Motivo (ej. Filamento)" class="w-full border p-2 rounded">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="number" id="gastoMonto" placeholder="Monto $" class="border p-2 rounded">
+                        <input type="date" id="gastoFecha" class="border p-2 rounded">
+                    </div>
+                    <input type="text" id="gastoComentario" placeholder="Detalle adicional..." class="w-full border p-2 rounded">
+                    <button onclick="agregarGasto()" class="w-full bg-red-500 text-white py-2 rounded font-bold">Registrar Gasto</button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-100 text-gray-600 uppercase text-xs">
+                        <tr>
+                            <th class="p-3">Fecha/Motivo</th>
+                            <th class="p-3 text-right">Monto</th>
+                            <th class="p-3 text-center">X</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaGastos" class="divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="resumen" class="tab-content">
+            <div class="bg-white p-4 rounded-lg shadow mb-4 flex justify-between items-center">
+                <h2 class="font-bold text-lg">Resumen Mensual</h2>
+                <input type="month" id="filtroMes" class="border p-1 rounded" onchange="renderResumen()">
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="bg-blue-100 p-3 rounded text-center">
+                    <div class="text-xs text-blue-600 uppercase font-bold">Ventas</div>
+                    <div class="text-lg font-bold text-blue-800" id="resTotalVentas">$0</div>
+                </div>
+                <div class="bg-red-100 p-3 rounded text-center">
+                    <div class="text-xs text-red-600 uppercase font-bold">Gastos</div>
+                    <div class="text-lg font-bold text-red-800" id="resTotalGastos">$0</div>
+                </div>
+                <div class="bg-green-100 p-3 rounded text-center">
+                    <div class="text-xs text-green-600 uppercase font-bold">Ganancia</div>
+                    <div class="text-lg font-bold text-green-800" id="resGananciaNeta">$0</div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-lg shadow mb-4">
+                <h3 class="font-bold text-gray-700 mb-3 text-sm border-b pb-2">Ingresos por Categoría</h3>
+                <div class="space-y-3" id="barrasCategorias">
+                    </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="modalGuardar" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white p-6 rounded-lg shadow-lg w-11/12 max-w-sm">
+            <h3 class="font-bold text-lg mb-4">Confirmar Venta</h3>
+            <input type="text" id="modalCliente" placeholder="Nombre del Cliente" class="w-full border p-2 rounded mb-2">
+            <input type="date" id="modalFecha" class="w-full border p-2 rounded mb-2">
+            <select id="modalCategoria" class="w-full border p-2 rounded mb-2">
+                <option value="Lámparas">Lámparas</option>
+                <option value="Llaveros">Llaveros</option>
+                <option value="Impresión particular">Impresión particular</option>
+            </select>
+            <textarea id="modalComentario" placeholder="Comentarios..." class="w-full border p-2 rounded mb-4"></textarea>
+            
+            <div class="flex gap-2">
+                <button onclick="cerrarModal()" class="flex-1 bg-gray-300 py-2 rounded">Cancelar</button>
+                <button onclick="guardarDesdeCotizador()" class="flex-1 bg-blue-600 text-white py-2 rounded font-bold">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURACIÓN Y VARIABLES GLOBALES ---
+        let ventas = JSON.parse(localStorage.getItem('ventas_3d')) || [];
+        let gastos = JSON.parse(localStorage.getItem('gastos_3d')) || [];
+        
+        // Variables temporales para el cotizador
+        let tempPrecioFinal = 0;
+        let tempCostoTotal = 0;
+
+        // Inicializar Fechas
+        document.getElementById('filtroMes').value = new Date().toISOString().slice(0, 7);
+        document.getElementById('ventaFecha').valueAsDate = new Date();
+        document.getElementById('gastoFecha').valueAsDate = new Date();
+        document.getElementById('modalFecha').valueAsDate = new Date();
+
+        // --- 2. NAVEGACIÓN ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('border-blue-400'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('btn-' + tabId).classList.add('border-blue-400');
+            
+            if(tabId === 'libro') renderLibro();
+            if(tabId === 'gastos') renderGastos();
+            if(tabId === 'resumen') renderResumen();
+        }
+
+        // --- 3. COTIZADOR ---
+        function toggleLlavero() {
+            const check = document.getElementById('checkLlavero');
+            const box = document.getElementById('boxLlavero');
+            box.classList.toggle('hidden', !check.checked);
+            if (!check.checked) document.getElementById('cantLlaveros').value = 0;
+            calcular();
+        }
+
+        function calcular() {
+            // Entradas
+            let filamento = parseFloat(document.getElementById('filamento').value) || 0;
+            let energia = parseFloat(document.getElementById('energia').value) || 0;
+            let manoObra = parseFloat(document.getElementById('manoObra').value) || 0;
+            let cantLlaveros = parseFloat(document.getElementById('cantLlaveros').value) || 0;
+            let descuento = parseFloat(document.getElementById('descuento').value) || 0;
+
+            // Costos Unitarios
+            let costoFilamento = filamento * 20;
+            let costoEnergia = energia * 100;
+            let costoLlaveros = cantLlaveros * 200;
+            let costoManoObra = manoObra * 10000;
+
+            // Lógica de Precios (SEGÚN PEDIDO)
+            // 1. Parte Rentable (Se multiplica por 3.5)
+            let baseRentable = costoFilamento + costoEnergia;
+            let subtotalConMargen = baseRentable * 3.5;
+
+            // 2. Parte Pasamanos (Se suma directo)
+            let costosFijos = costoLlaveros + costoManoObra;
+
+            // Precio de Venta (Antes de descuento)
+            let precioVentaBruto = subtotalConMargen + costosFijos;
+
+            // Aplicar Descuento
+            let montoDescuento = precioVentaBruto * descuento;
+            let precioVentaFinal = precioVentaBruto - montoDescuento;
+
+            // Costo Real Total (Para calcular ganancia después)
+            let costoRealTotal = costoFilamento + costoEnergia + costoLlaveros + costoManoObra;
+
+            // Guardar en variables globales para usar al guardar
+            tempPrecioFinal = Math.round(precioVentaFinal);
+            tempCostoTotal = costoRealTotal;
+
+            // Renderizar
+            document.getElementById('precioFinalDisplay').innerText = `$${tempPrecioFinal.toLocaleString('es-AR')}`;
+            document.getElementById('detalleMateriales').innerText = `$${Math.round(subtotalConMargen).toLocaleString('es-AR')}`;
+            document.getElementById('detalleExtras').innerText = `$${Math.round(costosFijos).toLocaleString('es-AR')}`;
+            
+            if(descuento > 0) {
+                document.getElementById('filaDescuento').classList.remove('hidden');
+                document.getElementById('montoDescuento').innerText = `-$${Math.round(montoDescuento)}`;
+            } else {
+                document.getElementById('filaDescuento').classList.add('hidden');
+            }
+        }
+
+        // --- 4. GUARDADO DE DATOS (LIBRO) ---
+        function abrirModalGuardar() {
+            if(tempPrecioFinal === 0) return alert("Calcula un precio primero");
+            document.getElementById('modalGuardar').classList.remove('hidden');
+        }
+        function cerrarModal() {
+            document.getElementById('modalGuardar').classList.add('hidden');
+        }
+
+        function guardarDesdeCotizador() {
+            const cliente = document.getElementById('modalCliente').value || "Cliente Genérico";
+            const fecha = document.getElementById('modalFecha').value;
+            const cat = document.getElementById('modalCategoria').value;
+            const coment = document.getElementById('modalComentario').value;
+
+            // Ganancia = Precio Venta - Costo Real (calculado en cotizador)
+            const ganancia = tempPrecioFinal - tempCostoTotal;
+
+            const nuevaVenta = {
+                id: Date.now(),
+                fecha: fecha,
+                cliente: cliente,
+                categoria: cat,
+                comentario: coment,
+                precio: tempPrecioFinal,
+                ganancia: ganancia
+            };
+
+            ventas.push(nuevaVenta);
+            localStorage.setItem('ventas_3d', JSON.stringify(ventas));
+            
+            cerrarModal();
+            alert("¡Venta guardada exitosamente!");
+            // Resetear form cotizador opcional
+            // switchTab('libro');
+        }
+
+        function agregarVentaManual() {
+            const cli = document.getElementById('ventaCliente').value;
+            const fec = document.getElementById('ventaFecha').value;
+            const pre = parseFloat(document.getElementById('ventaPrecio').value) || 0;
+            const cos = parseFloat(document.getElementById('ventaCosto').value) || 0;
+            
+            if(!cli || pre === 0) return alert("Completa cliente y precio");
+
+            ventas.push({
+                id: Date.now(),
+                fecha: fec,
+                cliente: cli,
+                categoria: document.getElementById('ventaCategoria').value,
+                comentario: document.getElementById('ventaComentario').value,
+                precio: pre,
+                ganancia: pre - cos
+            });
+            localStorage.setItem('ventas_3d', JSON.stringify(ventas));
+            renderLibro();
+            // Limpiar inputs
+            document.getElementById('ventaCliente').value = '';
+            document.getElementById('ventaPrecio').value = '';
+            document.getElementById('ventaCosto').value = '';
+        }
+
+        function borrarVenta(id) {
+            if(confirm('¿Borrar esta venta?')) {
+                ventas = ventas.filter(v => v.id !== id);
+                localStorage.setItem('ventas_3d', JSON.stringify(ventas));
+                renderLibro();
+            }
+        }
+
+        function renderLibro() {
+            const tbody = document.getElementById('tablaVentas');
+            tbody.innerHTML = '';
+            // Ordenar por fecha descendente
+            const ordenadas = [...ventas].sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
+
+            ordenadas.forEach(v => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="p-3">
+                        <div class="font-bold text-gray-800">${v.cliente}</div>
+                        <div class="text-xs text-gray-500">${v.fecha} | ${v.categoria}</div>
+                        <div class="text-xs text-gray-400 italic">${v.comentario}</div>
+                    </td>
+                    <td class="p-3 text-right font-bold text-blue-900">$${v.precio}</td>
+                    <td class="p-3 text-right text-green-600 text-xs font-semibold">+$${v.ganancia}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="borrarVenta(${v.id})" class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- 5. GASTOS ---
+        function agregarGasto() {
+            const motivo = document.getElementById('gastoMotivo').value;
+            const monto = parseFloat(document.getElementById('gastoMonto').value) || 0;
+            const fecha = document.getElementById('gastoFecha').value;
+
+            if(!motivo || monto === 0) return alert("Completa motivo y monto");
+
+            gastos.push({
+                id: Date.now(),
+                fecha: fecha,
+                motivo: motivo,
+                comentario: document.getElementById('gastoComentario').value,
+                monto: monto
+            });
+            localStorage.setItem('gastos_3d', JSON.stringify(gastos));
+            renderGastos();
+            
+            // Limpiar
+            document.getElementById('gastoMotivo').value = '';
+            document.getElementById('gastoMonto').value = '';
+        }
+
+        function renderGastos() {
+            const tbody = document.getElementById('tablaGastos');
+            tbody.innerHTML = '';
+            const ordenados = [...gastos].sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
+
+            ordenados.forEach(g => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-3">
+                        <div class="font-bold text-gray-800">${g.motivo}</div>
+                        <div class="text-xs text-gray-500">${g.fecha}</div>
+                        <div class="text-xs text-gray-400 italic">${g.comentario}</div>
+                    </td>
+                    <td class="p-3 text-right font-bold text-red-600">-$${g.monto}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="borrarGasto(${g.id})" class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            window.borrarGasto = (id) => {
+                if(confirm('¿Borrar gasto?')) {
+                    gastos = gastos.filter(g => g.id !== id);
+                    localStorage.setItem('gastos_3d', JSON.stringify(gastos));
+                    renderGastos();
+                }
+            }
+        }
+
+        // --- 6. RESUMEN ---
+        function renderResumen() {
+            const mesInput = document.getElementById('filtroMes').value; // YYYY-MM
+            
+            // Filtrar
+            const ventasMes = ventas.filter(v => v.fecha.startsWith(mesInput));
+            const gastosMes = gastos.filter(g => g.fecha.startsWith(mesInput));
+
+            // Calcular Totales
+            const totalVentas = ventasMes.reduce((sum, v) => sum + v.precio, 0);
+            const totalGastos = gastosMes.reduce((sum, g) => sum + g.monto, 0);
+            const totalGanancia = totalVentas - totalGastos; // Ganancia neta de caja (Entradas - Salidas)
+            // Ojo: Podrías querer "Ganancia Estimada" sumando v.ganancia, pero contablemente es Ingreso - Egreso real.
+            // Para ser simple, usaremos Ingresos - Gastos reales registrados.
+            
+            document.getElementById('resTotalVentas').innerText = `$${totalVentas.toLocaleString()}`;
+            document.getElementById('resTotalGastos').innerText = `$${totalGastos.toLocaleString()}`;
+            document.getElementById('resGananciaNeta').innerText = `$${totalGanancia.toLocaleString()}`;
+
+            // Categorías
+            const cats = { "Lámparas": 0, "Llaveros": 0, "Impresión particular": 0 };
+            ventasMes.forEach(v => {
+                if(cats[v.categoria] !== undefined) {
+                    cats[v.categoria] += v.precio;
+                }
+            });
+
+            const barraContainer = document.getElementById('barrasCategorias');
+            barraContainer.innerHTML = '';
+            
+            Object.keys(cats).forEach(key => {
+                const monto = cats[key];
+                const porcentaje = totalVentas > 0 ? (monto / totalVentas) * 100 : 0;
+                
+                if (monto > 0) {
+                    barraContainer.innerHTML += `
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>${key}</span>
+                                <span class="font-bold">$${monto.toLocaleString()}</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${porcentaje}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            if (totalVentas === 0) barraContainer.innerHTML = '<div class="text-center text-gray-400 text-sm">No hay ventas registradas en este mes.</div>';
+        }
+    </script>
+</body>
+</html>
